@@ -47,6 +47,23 @@ fn track_running() -> serde_json::Value { track::running() }
 #[tauri::command]
 fn track_front() -> serde_json::Value { track::front_now() }
 
+// '늘 위에'를 진짜로 다시 걸어요. tao는 값이 같으면 setAlwaysOnTop(true)를 그냥 넘겨서, 다른 창이 맨 위를 가져가면 되찾지 못했어요
+#[tauri::command]
+fn raise_top(app: tauri::AppHandle, labels: Vec<String>) {
+    use tauri::Manager;
+    for l in labels {
+        if let Some(w) = app.get_webview_window(&l) {
+            #[cfg(windows)]
+            if let Ok(h) = w.hwnd() {
+                use windows_sys::Win32::UI::WindowsAndMessaging::*;
+                unsafe { SetWindowPos(h.0 as _, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_ASYNCWINDOWPOS); }
+            }
+            #[cfg(not(windows))]
+            { let _ = w.set_always_on_top(false); let _ = w.set_always_on_top(true); }
+        }
+    }
+}
+
 #[tauri::command]
 fn log(msg: String) { eprintln!("[web] {}", msg); }
 
@@ -163,7 +180,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![log, data_path, read_state, write_state, save_blob, read_b64, save_file, save_png, open_folder, open_url, notify, set_autostart, started_hidden, quit_app, walk_move, walk_stop, track_get, track_set, track_running, track_front])
+        .invoke_handler(tauri::generate_handler![raise_top, log, data_path, read_state, write_state, save_blob, read_b64, save_file, save_png, open_folder, open_url, notify, set_autostart, started_hidden, quit_app, walk_move, walk_stop, track_get, track_set, track_running, track_front])
         .setup(|_app| { track::start(data_dir()); Ok(()) })
         .on_window_event(|w, e| {
             // 관리 창 X → 끄지 않고 숨겨서 트레이에 남아요
